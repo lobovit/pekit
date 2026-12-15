@@ -1,9 +1,47 @@
-# PeKit Native (C)
+# PeKit Native
 
-`pekit.exe` is a dependency-free C implementation of the PeKit report. It
-reads a PE image and writes a complete text report to a file (or standard
-output). It does not use the browser, WebAssembly, `pelite`, or any third-party
-library.
+`pekit.exe` is a dependency-free C command-line tool that reads a Portable
+Executable (PE) file and writes a complete text report.
+
+## What It Is For
+
+PeKit Native performs static inspection of Windows PE files. It does not run
+the target, contact the network, or require the Windows loader. The result is a
+self-contained text report that can be read, diffed, archived, or attached to
+an investigation.
+
+It helps answer questions such as:
+
+- Which compiler, linker, and Visual Studio toolchain produced the binary?
+- Which DLLs and functions does it import, and what is its imphash?
+- What does it export, including forwarded symbols?
+- Are the PE checksum, Rich header, and section layout consistent?
+- Is it a .NET assembly, an Authenticode-signed file, or a packed binary?
+- What resources, version information, and manifest does it embed?
+- Is ASLR, DEP/NX, CFG, SafeSEH, or a security cookie configured?
+
+## Real-World Use Cases
+
+- **Malware triage and incident response:** capture hashes, imports, sections,
+  resources, signatures, and suspicious layout details without executing a
+  sample.
+- **Release and build verification:** confirm compiler/linker metadata,
+  checksums, embedded version information, and security flags before shipping.
+- **Loader and dependency debugging:** inspect imports, delay imports, exports,
+  forwarders, TLS callbacks, and load configuration when a DLL fails to load.
+- **Build comparison and regression review:** generate reports for two builds
+  and diff them to spot changed imports, sections, resources, or flags.
+- **CI artifact inventory:** produce a deterministic text record of every PE
+  artifact built by a pipeline.
+- **Reverse engineering and CTF work:** get a fast structural overview before
+  opening the file in a disassembler or debugger.
+- **Legacy and compatibility audits:** identify architecture, subsystem,
+  subsystem version, and imported API sets across large executable collections.
+
+## Requirements
+
+- C11 compiler (GCC, Clang, or MSVC)
+- No third-party libraries
 
 ## Build
 
@@ -13,68 +51,67 @@ With GCC / MinGW:
 make
 ```
 
-With CMake (GCC, Clang, or MSVC):
+With CMake:
 
 ```sh
 cmake -S . -B build
 cmake --build build --config Release
 ```
 
-The resulting binary is `pekit.exe` (or `build/pekit.exe` for the CMake build
-on Windows).
+The binary is `pekit.exe` with Make, or `build/pekit.exe` with CMake on
+Windows.
 
 ## Usage
 
 ```text
 pekit.exe --target <file> [--report <file>] [options]
-
-  -t, --target <file>       PE image to inspect (required)
-  -r, --report <file>       write the report to <file>
-                            (default: standard output; use '-' for stdout)
-      --no-hashes           skip MD5/SHA-1/SHA-256 file hashes
-      --no-section-hashes   skip per-section hashes
-      --max-list <n>        maximum rows per large list (default 2000)
-  -h, --help                show help
 ```
 
-Example:
+| Option | Description |
+| --- | --- |
+| `-t`, `--target <file>` | PE image to inspect (required) |
+| `-r`, `--report <file>` | Write the report to this file |
+| `--no-hashes` | Skip MD5/SHA-1/SHA-256 file hashes |
+| `--no-section-hashes` | Skip per-section hashes |
+| `--max-list <n>` | Maximum rows per large list (default: 2000) |
+| `-h`, `--help` | Show help |
+
+If `--report` is omitted, the report is written to standard output. Use
+`--report -` to force standard output.
+
+## Examples
 
 ```bat
 pekit.exe --target sample.exe --report report.txt
+pekit.exe -t sample.dll -r -
+pekit.exe --target sample.exe --no-hashes --max-list 100 --report report.txt
 ```
 
-## What the report contains
+Exit codes:
 
-- File summary, hashes (MD5, SHA-1, SHA-256), entropy and PE checksum
-  verification
-- DOS header and DOS stub strings
-- NT file header and optional header, including decoded characteristics
-- All 16 data directories with RVA, size, file offset, and owning section
-- Section table, decoded flags, per-section entropy and hashes, layout
-- Rich header with checksum validation and `@comp.id` records
-- Exports (ordinals, RVAs, names, forwarders)
-- Imports, delay imports, imphash, and bound imports
-- Base relocations with per-type summaries
-- TLS directory, callbacks, and raw TLS data
-- Load configuration, including CFG / SafeSEH / security-cookie fields
-- Exception (`pdata` / unwind) table with basic unwind information
-- Debug directory and CodeView PDB information
-- CLR runtime header and metadata version for .NET assemblies
-- Authenticode certificate table entries
-- Resource tree with type, name, language, RVA, file offset, size, and code page
-- Version information (`VS_VERSIONINFO`) and embedded manifest
-- Overlay / appended data and structural observations
+- `0` — success
+- `1` — the target could not be parsed or the report could not be written
+- `2` — invalid command-line arguments
 
-## Notes
+## Report Contents
 
-- The parser is deliberately bounds-checked and works on malformed or
-  truncated images; it reports the parts it can decode instead of failing.
-- Addresses in the report are RVAs unless explicitly labelled as file offsets
-  or virtual addresses (VAs).
-- The interactive pattern scanner from the web application is not part of a
-  static report; the native tool focuses on complete, reproducible output.
+The report includes:
+
+- File summary, hashes, entropy, and PE checksum verification
+- DOS header/stub, NT headers, optional header, and data directories
+- Section headers, flags, entropy, hashes, and layout
+- Rich header validation and records
+- Exports, imports, delay imports, bound imports, and imphash
+- Base relocations, TLS, load configuration, exceptions, and debug data
+- CLR header and metadata for .NET assemblies
+- Authenticode certificates
+- Resources, version information, and manifest
+- Overlay data and structural observations
+
+Addresses are RVAs unless explicitly labeled as file offsets or virtual
+addresses. The parser is bounds-checked and reports the parts it can decode
+from malformed or truncated images.
+
 ## License
 
-This native implementation is licensed under the MIT License; see
-[LICENSE](LICENSE). The original PeKit web application remains under its own
-license.
+MIT. See [LICENSE](LICENSE).

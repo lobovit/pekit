@@ -7,8 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static void usage(FILE *f, const char *program)
-{
+static void usage(FILE *f, const char *program) {
     fprintf(f,
             "PeKit Native - Portable Executable report generator\n"
             "\n"
@@ -32,9 +31,8 @@ static void usage(FILE *f, const char *program)
             program, program, program);
 }
 
-static const char *option_value(int argc, char **argv, int *index,
-                                const char *arg, const char *long_name)
-{
+static const char *option_value(int argc, char **argv, int *index, const char *arg,
+                                const char *long_name) {
     size_t n = strlen(long_name);
     if (strncmp(arg, long_name, n) == 0 && arg[n] == '=') {
         return arg + n + 1u;
@@ -47,8 +45,7 @@ static const char *option_value(int argc, char **argv, int *index,
     return argv[*index];
 }
 
-int main(int argc, char **argv)
-{
+int main(int argc, char **argv) {
     const char *target = NULL;
     const char *report_path = NULL;
     int no_hashes = 0;
@@ -68,42 +65,27 @@ int main(int argc, char **argv)
             return 0;
         } else if (strcmp(arg, "-t") == 0 || strcmp(arg, "--target") == 0 ||
                    strncmp(arg, "--target=", 9u) == 0) {
-            target = (arg[0] == '-' && arg[1] == 't' && arg[2] == '\0')
-                         ? option_value(argc, argv, &i, arg, "--target")
-                         : ((strncmp(arg, "--target=", 9u) == 0)
-                                ? arg + 9u
-                                : option_value(argc, argv, &i, arg,
-                                               "--target"));
+            target = option_value(argc, argv, &i, arg, "--target");
             if (target == NULL)
                 return 2;
         } else if (strcmp(arg, "-r") == 0 || strcmp(arg, "--report") == 0 ||
                    strncmp(arg, "--report=", 9u) == 0) {
-            report_path = (arg[0] == '-' && arg[1] == 'r' && arg[2] == '\0')
-                              ? option_value(argc, argv, &i, arg, "--report")
-                              : ((strncmp(arg, "--report=", 9u) == 0)
-                                     ? arg + 9u
-                                     : option_value(argc, argv, &i, arg,
-                                                    "--report"));
+            report_path = option_value(argc, argv, &i, arg, "--report");
             if (report_path == NULL)
                 return 2;
         } else if (strcmp(arg, "--no-hashes") == 0) {
             no_hashes = 1;
         } else if (strcmp(arg, "--no-section-hashes") == 0) {
             no_section_hashes = 1;
-        } else if (strcmp(arg, "--max-list") == 0 ||
-                   strncmp(arg, "--max-list=", 11u) == 0) {
-            const char *value = (strncmp(arg, "--max-list=", 11u) == 0)
-                                    ? arg + 11u
-                                    : option_value(argc, argv, &i, arg,
-                                                   "--max-list");
+        } else if (strcmp(arg, "--max-list") == 0 || strncmp(arg, "--max-list=", 11u) == 0) {
+            const char *value = option_value(argc, argv, &i, arg, "--max-list");
             char *end = NULL;
             long n;
             if (value == NULL)
                 return 2;
             n = strtol(value, &end, 10);
             if (end == NULL || *end != '\0' || n <= 0 || n > 1000000) {
-                fprintf(stderr, "pekit: invalid --max-list value '%s'\n",
-                        value);
+                fprintf(stderr, "pekit: invalid --max-list value '%s'\n", value);
                 return 2;
             }
             max_list = (int)n;
@@ -114,8 +96,7 @@ int main(int argc, char **argv)
                 if (target == NULL) {
                     target = argv[i];
                 } else {
-                    fprintf(stderr, "pekit: unexpected argument '%s'\n",
-                            argv[i]);
+                    fprintf(stderr, "pekit: unexpected argument '%s'\n", argv[i]);
                     return 2;
                 }
             }

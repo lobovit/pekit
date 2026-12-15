@@ -26,8 +26,7 @@
  * Converting the command-line path back to UTF-16 lets the tool open files
  * whose names are not representable in the ANSI code page.
  */
-FILE *pk_fopen(const char *path, const char *mode)
-{
+FILE *pk_fopen(const char *path, const char *mode) {
 #if defined(_WIN32)
     wchar_t *wpath = NULL;
     wchar_t *wmode = NULL;
@@ -57,8 +56,7 @@ FILE *pk_fopen(const char *path, const char *mode)
 #endif
 }
 
-static char *pk_strdup(const char *s)
-{
+static char *pk_strdup(const char *s) {
     size_t n;
     char *p;
     if (s == NULL)
@@ -70,8 +68,7 @@ static char *pk_strdup(const char *s)
     return p;
 }
 
-static void set_error(char *err, size_t errlen, const char *fmt, ...)
-{
+static void PK_PRINTF(3, 4) set_error(char *err, size_t errlen, const char *fmt, ...) {
     va_list ap;
     if (err == NULL || errlen == 0)
         return;
@@ -81,8 +78,7 @@ static void set_error(char *err, size_t errlen, const char *fmt, ...)
     err[errlen - 1u] = '\0';
 }
 
-static void pe_warn(PeFile *pe, const char *fmt, ...)
-{
+static void PK_PRINTF(2, 3) pe_warn(PeFile *pe, const char *fmt, ...) {
     size_t used = strlen(pe->warning);
     va_list ap;
     if (used >= sizeof(pe->warning) - 2u)
@@ -98,33 +94,26 @@ static void pe_warn(PeFile *pe, const char *fmt, ...)
     pe->warning[sizeof(pe->warning) - 1u] = '\0';
 }
 
-static int need(const PeFile *pe, size_t off, size_t len)
-{
+static int need(const PeFile *pe, size_t off, size_t len) {
     return off <= pe->size && len <= pe->size - off;
 }
 
-static int get_u16(const PeFile *pe, size_t off, uint16_t *out)
-{
+static int get_u16(const PeFile *pe, size_t off, uint16_t *out) {
     if (!need(pe, off, 2u))
         return 0;
-    *out = (uint16_t)((uint16_t)pe->data[off] |
-                      ((uint16_t)pe->data[off + 1u] << 8));
+    *out = (uint16_t)((uint16_t)pe->data[off] | ((uint16_t)pe->data[off + 1u] << 8));
     return 1;
 }
 
-static int get_u32(const PeFile *pe, size_t off, uint32_t *out)
-{
+static int get_u32(const PeFile *pe, size_t off, uint32_t *out) {
     if (!need(pe, off, 4u))
         return 0;
-    *out = (uint32_t)pe->data[off] |
-           ((uint32_t)pe->data[off + 1u] << 8) |
-           ((uint32_t)pe->data[off + 2u] << 16) |
-           ((uint32_t)pe->data[off + 3u] << 24);
+    *out = (uint32_t)pe->data[off] | ((uint32_t)pe->data[off + 1u] << 8) |
+           ((uint32_t)pe->data[off + 2u] << 16) | ((uint32_t)pe->data[off + 3u] << 24);
     return 1;
 }
 
-static int get_u64(const PeFile *pe, size_t off, uint64_t *out)
-{
+static int get_u64(const PeFile *pe, size_t off, uint64_t *out) {
     uint32_t lo;
     uint32_t hi;
     if (!get_u32(pe, off, &lo) || !get_u32(pe, off + 4u, &hi))
@@ -133,8 +122,7 @@ static int get_u64(const PeFile *pe, size_t off, uint64_t *out)
     return 1;
 }
 
-static int opt_has(const PeFile *pe, size_t rel, size_t len)
-{
+static int opt_has(const PeFile *pe, size_t rel, size_t len) {
     if (rel > pe->size_of_optional_header)
         return 0;
     if (len > (size_t)pe->size_of_optional_header - rel)
@@ -144,24 +132,21 @@ static int opt_has(const PeFile *pe, size_t rel, size_t len)
     return need(pe, pe->optional_offset + rel, len);
 }
 
-static uint16_t opt_u16(const PeFile *pe, size_t rel)
-{
+static uint16_t opt_u16(const PeFile *pe, size_t rel) {
     uint16_t v = 0;
     if (opt_has(pe, rel, 2u))
         (void)get_u16(pe, pe->optional_offset + rel, &v);
     return v;
 }
 
-static uint32_t opt_u32(const PeFile *pe, size_t rel)
-{
+static uint32_t opt_u32(const PeFile *pe, size_t rel) {
     uint32_t v = 0;
     if (opt_has(pe, rel, 4u))
         (void)get_u32(pe, pe->optional_offset + rel, &v);
     return v;
 }
 
-static uint64_t opt_u64(const PeFile *pe, size_t rel)
-{
+static uint64_t opt_u64(const PeFile *pe, size_t rel) {
     uint64_t v = 0;
     if (opt_has(pe, rel, 8u))
         (void)get_u64(pe, pe->optional_offset + rel, &v);
@@ -172,9 +157,8 @@ static uint64_t opt_u64(const PeFile *pe, size_t rel)
 /* File loading                                                              */
 /* ------------------------------------------------------------------------- */
 
-static int read_whole_file(const char *path, uint8_t **out, size_t *out_len,
-                           char *err, size_t errlen)
-{
+static int read_whole_file(const char *path, uint8_t **out, size_t *out_len, char *err,
+                           size_t errlen) {
     FILE *f;
     uint8_t *buf;
     size_t cap = 1u << 16;
@@ -184,7 +168,8 @@ static int read_whole_file(const char *path, uint8_t **out, size_t *out_len,
     *out_len = 0;
     f = pk_fopen(path, "rb");
     if (f == NULL) {
-        set_error(err, errlen, "cannot open '%s': %s", path, strerror(errno));
+        int saved_errno = errno;
+        set_error(err, errlen, "cannot open '%s': %s", path, strerror(saved_errno));
         return 0;
     }
     buf = (uint8_t *)malloc(cap);
@@ -213,20 +198,25 @@ static int read_whole_file(const char *path, uint8_t **out, size_t *out_len,
             }
             buf = nb;
         }
-        n = fread(buf + len, 1u, cap - len, f);
+        /* A read after EOF is defined and returns 0; the loop exits below. */
+        n = fread(buf + len, 1u, cap - len, f); // NOLINT(clang-analyzer-unix.Stream)
         len += n;
-        if (n == 0) {
-            if (ferror(f)) {
-                free(buf);
-                fclose(f);
-                set_error(err, errlen, "error reading '%s': %s", path,
-                          strerror(errno));
-                return 0;
-            }
-            break;
+        if (ferror(f)) {
+            int saved_errno = errno;
+            free(buf);
+            fclose(f);
+            set_error(err, errlen, "error reading '%s': %s", path, strerror(saved_errno));
+            return 0;
         }
+        if (n == 0)
+            break;
     }
-    fclose(f);
+    if (fclose(f) != 0) {
+        int saved_errno = errno;
+        free(buf);
+        set_error(err, errlen, "error closing '%s': %s", path, strerror(saved_errno));
+        return 0;
+    }
     if (len == 0) {
         free(buf);
         set_error(err, errlen, "'%s' is empty", path);
@@ -237,8 +227,7 @@ static int read_whole_file(const char *path, uint8_t **out, size_t *out_len,
     return 1;
 }
 
-void pe_free(PeFile *pe)
-{
+void pe_free(PeFile *pe) {
     if (pe == NULL)
         return;
     free(pe->path);
@@ -256,8 +245,7 @@ void pe_free(PeFile *pe)
 /* Header parsing                                                            */
 /* ------------------------------------------------------------------------- */
 
-static int parse_headers(PeFile *pe, char *err, size_t errlen)
-{
+static int parse_headers(PeFile *pe, char *err, size_t errlen) {
     uint32_t lfanew;
     uint32_t sig;
     uint16_t magic;
@@ -286,11 +274,11 @@ static int parse_headers(PeFile *pe, char *err, size_t errlen)
     (void)get_u16(pe, 0x18u, &pe->dos_lfarlc);
     (void)get_u16(pe, 0x1au, &pe->dos_ovno);
     for (i = 0; i < 4u; ++i)
-        (void)get_u16(pe, 0x1cu + (size_t)i * 2u, &pe->dos_res[i]);
+        (void)get_u16(pe, 0x1cu + ((size_t)i * 2u), &pe->dos_res[i]);
     (void)get_u16(pe, 0x24u, &pe->dos_oemid);
     (void)get_u16(pe, 0x26u, &pe->dos_oeminfo);
     for (i = 0; i < 10u; ++i)
-        (void)get_u16(pe, 0x28u + (size_t)i * 2u, &pe->dos_res2[i]);
+        (void)get_u16(pe, 0x28u + ((size_t)i * 2u), &pe->dos_res2[i]);
     if (!get_u32(pe, 0x3cu, &lfanew)) {
         set_error(err, errlen, "file is too small for e_lfanew");
         return 0;
@@ -347,8 +335,7 @@ static int parse_headers(PeFile *pe, char *err, size_t errlen)
     } else if (magic == 0x10bu) {
         pe->is_pe64 = 0;
     } else {
-        set_error(err, errlen, "unsupported optional header magic 0x%04X",
-                  magic);
+        set_error(err, errlen, "unsupported optional header magic 0x%04X", magic);
         return 0;
     }
 
@@ -406,7 +393,7 @@ static int parse_headers(PeFile *pe, char *err, size_t errlen)
     for (i = 0; i < PK_MAX_DIRS; ++i) {
         uint32_t va;
         uint32_t size;
-        size_t rel = (size_t)dirs_base + (size_t)i * 8u;
+        size_t rel = (size_t)dirs_base + ((size_t)i * 8u);
         if (i >= pe->number_of_rva_and_sizes)
             break;
         if (!opt_has(pe, rel, 8u))
@@ -418,8 +405,7 @@ static int parse_headers(PeFile *pe, char *err, size_t errlen)
         pe->dir_count = i + 1u;
     }
     if (pe->number_of_rva_and_sizes > PK_MAX_DIRS)
-        pe_warn(pe, "NumberOfRvaAndSizes is %u (only 16 supported)",
-                pe->number_of_rva_and_sizes);
+        pe_warn(pe, "NumberOfRvaAndSizes is %u (only 16 supported)", pe->number_of_rva_and_sizes);
 
     section_table = pe->optional_offset + pe->size_of_optional_header;
     if (section_table > pe->size && pe->number_of_sections != 0u) {
@@ -432,8 +418,7 @@ static int parse_headers(PeFile *pe, char *err, size_t errlen)
         return 0;
     }
     if (pe->number_of_sections != 0u) {
-        pe->sections = (PeSection *)calloc(pe->number_of_sections,
-                                           sizeof(PeSection));
+        pe->sections = (PeSection *)calloc(pe->number_of_sections, sizeof(PeSection));
         if (pe->sections == NULL) {
             set_error(err, errlen, "out of memory for section headers");
             return 0;
@@ -442,7 +427,7 @@ static int parse_headers(PeFile *pe, char *err, size_t errlen)
     pe->sections_count = pe->number_of_sections;
     for (i = 0; i < pe->number_of_sections; ++i) {
         PeSection *s = &pe->sections[i];
-        size_t off = section_table + (size_t)i * 40u;
+        size_t off = section_table + ((size_t)i * 40u);
         unsigned j;
         for (j = 0; j < 8u; ++j) {
             uint8_t c = pe->data[off + j];
@@ -461,10 +446,8 @@ static int parse_headers(PeFile *pe, char *err, size_t errlen)
         (void)get_u16(pe, off + 34u, &s->number_of_linenumbers);
         (void)get_u32(pe, off + 36u, &s->characteristics);
         if (s->size_of_raw_data != 0u &&
-            (uint64_t)s->pointer_to_raw_data + s->size_of_raw_data <=
-                (uint64_t)pe->size) {
-            s->entropy = pe_entropy(pe->data + s->pointer_to_raw_data,
-                                    s->size_of_raw_data);
+            (uint64_t)s->pointer_to_raw_data + s->size_of_raw_data <= (uint64_t)pe->size) {
+            s->entropy = pe_entropy(pe->data + s->pointer_to_raw_data, s->size_of_raw_data);
         }
     }
 
@@ -472,10 +455,11 @@ static int parse_headers(PeFile *pe, char *err, size_t errlen)
     if (pe->pointer_to_symbol_table != 0u &&
         (uint64_t)pe->pointer_to_symbol_table + 4u <= (uint64_t)pe->size) {
         uint32_t strtab_size = 0;
-        size_t strtab = pe->pointer_to_symbol_table +
-                        (size_t)pe->number_of_symbols * 18u;
-        if (get_u32(pe, pe->pointer_to_symbol_table, &strtab_size) &&
-            strtab_size >= 4u &&
+        uint64_t strtab64 =
+            (uint64_t)pe->pointer_to_symbol_table + ((uint64_t)pe->number_of_symbols * 18u);
+        size_t strtab = (size_t)strtab64;
+        if (strtab64 <= (uint64_t)SIZE_MAX &&
+            get_u32(pe, pe->pointer_to_symbol_table, &strtab_size) && strtab_size >= 4u &&
             (uint64_t)strtab + strtab_size <= (uint64_t)pe->size) {
             for (i = 0; i < pe->sections_count; ++i) {
                 PeSection *s = &pe->sections[i];
@@ -508,14 +492,14 @@ static int parse_headers(PeFile *pe, char *err, size_t errlen)
     if ((uint64_t)pe->size_of_headers <= (uint64_t)pe->size)
         layout_end = pe->size_of_headers;
     for (i = 0; i < pe->sections_count; ++i) {
-        uint64_t end = (uint64_t)pe->sections[i].pointer_to_raw_data +
-                       pe->sections[i].size_of_raw_data;
+        uint64_t end =
+            (uint64_t)pe->sections[i].pointer_to_raw_data + pe->sections[i].size_of_raw_data;
         if (end <= (uint64_t)pe->size && end > layout_end)
             layout_end = end;
     }
     if (pe->pointer_to_symbol_table != 0u && pe->number_of_symbols != 0u) {
-        uint64_t sym_end = (uint64_t)pe->pointer_to_symbol_table +
-                           (uint64_t)pe->number_of_symbols * 18u;
+        uint64_t sym_end =
+            (uint64_t)pe->pointer_to_symbol_table + ((uint64_t)pe->number_of_symbols * 18u);
         if (sym_end + 4u <= (uint64_t)pe->size) {
             uint32_t strtab_size = 0;
             if (get_u32(pe, (size_t)sym_end, &strtab_size) &&
@@ -524,8 +508,7 @@ static int parse_headers(PeFile *pe, char *err, size_t errlen)
                 layout_end = (uint64_t)strtab_size + sym_end;
         }
     }
-    if (pe->dir_count > 4u && pe->dirs[4].virtual_address != 0u &&
-        pe->dirs[4].size != 0u) {
+    if (pe->dir_count > 4u && pe->dirs[4].virtual_address != 0u && pe->dirs[4].size != 0u) {
         uint64_t end = (uint64_t)pe->dirs[4].virtual_address + pe->dirs[4].size;
         if (end <= (uint64_t)pe->size && end > layout_end)
             layout_end = end;
@@ -543,8 +526,7 @@ static int parse_headers(PeFile *pe, char *err, size_t errlen)
 /* RVA / string helpers                                                      */
 /* ------------------------------------------------------------------------- */
 
-int pe_rva_to_offset(const PeFile *pe, uint32_t rva, size_t size, size_t *offset)
-{
+int pe_rva_to_offset(const PeFile *pe, uint32_t rva, size_t size, size_t *offset) {
     uint32_t i;
     if (pe == NULL || offset == NULL)
         return 0;
@@ -574,8 +556,7 @@ int pe_rva_to_offset(const PeFile *pe, uint32_t rva, size_t size, size_t *offset
     return 0;
 }
 
-int pe_read_cstring(const PeFile *pe, uint32_t rva, char *dst, size_t dstlen)
-{
+int pe_read_cstring(const PeFile *pe, uint32_t rva, char *dst, size_t dstlen) {
     size_t off;
     size_t i;
     int found = 0;
@@ -595,8 +576,7 @@ int pe_read_cstring(const PeFile *pe, uint32_t rva, char *dst, size_t dstlen)
     return found;
 }
 
-static uint32_t va_to_rva(const PeFile *pe, uint64_t va)
-{
+static uint32_t va_to_rva(const PeFile *pe, uint64_t va) {
     if (va >= pe->image_base && va - pe->image_base <= 0xffffffffu)
         return (uint32_t)(va - pe->image_base);
     return 0xffffffffu;
@@ -606,8 +586,7 @@ static uint32_t va_to_rva(const PeFile *pe, uint64_t va)
 /* Entropy and checksum                                                      */
 /* ------------------------------------------------------------------------- */
 
-double pe_entropy(const uint8_t *data, size_t size)
-{
+double pe_entropy(const uint8_t *data, size_t size) {
     uint64_t counts[256];
     double h = 0.0;
     size_t i;
@@ -625,8 +604,7 @@ double pe_entropy(const uint8_t *data, size_t size)
     return h;
 }
 
-uint32_t pe_calculate_checksum(const PeFile *pe)
-{
+uint32_t pe_calculate_checksum(const PeFile *pe) {
     uint64_t sum = 0;
     size_t i;
     if (pe == NULL || pe->data == NULL)
@@ -650,9 +628,7 @@ uint32_t pe_calculate_checksum(const PeFile *pe)
 /* Imports                                                                   */
 /* ------------------------------------------------------------------------- */
 
-static int import_add_dll(PeImportTable *table, size_t *capacity,
-                          PeImportDll **out)
-{
+static int import_add_dll(PeImportTable *table, size_t *capacity, PeImportDll **out) {
     if (table->count == *capacity) {
         size_t newcap = (*capacity == 0u) ? 8u : *capacity * 2u;
         PeImportDll *p;
@@ -672,8 +648,7 @@ static int import_add_dll(PeImportTable *table, size_t *capacity,
     return 1;
 }
 
-static int import_add_func(PeImportDll *dll, size_t *capacity, PeImportFunc *fn)
-{
+static int import_add_func(PeImportDll *dll, size_t *capacity, PeImportFunc *fn) {
     if (dll->func_count == *capacity) {
         size_t newcap = (*capacity == 0u) ? 8u : *capacity * 2u;
         PeImportFunc *p;
@@ -691,8 +666,7 @@ static int import_add_func(PeImportDll *dll, size_t *capacity, PeImportFunc *fn)
     return 1;
 }
 
-static int import_read_by_name(PeFile *pe, uint32_t rva, PeImportFunc *fn)
-{
+static int import_read_by_name(PeFile *pe, uint32_t rva, PeImportFunc *fn) {
     size_t off;
     uint16_t hint = 0;
     char name[PK_MAX_STRING];
@@ -712,16 +686,14 @@ static int import_read_by_name(PeFile *pe, uint32_t rva, PeImportFunc *fn)
     return 1;
 }
 
-static int import_parse_thunks(PeFile *pe, uint32_t thunk_rva, int is64,
-                               PeImportDll *dll)
-{
+static int import_parse_thunks(PeFile *pe, uint32_t thunk_rva, int is64, PeImportDll *dll) {
     size_t cap = 0;
     size_t i;
     size_t tsize = is64 ? 8u : 4u;
     if (thunk_rva == 0u)
         return 1;
     for (i = 0; i < 200000u; ++i) {
-        uint64_t trva = (uint64_t)thunk_rva + (uint64_t)i * tsize;
+        uint64_t trva = (uint64_t)thunk_rva + ((uint64_t)i * tsize);
         uint64_t entry = 0;
         size_t off;
         PeImportFunc fn;
@@ -740,8 +712,7 @@ static int import_parse_thunks(PeFile *pe, uint32_t thunk_rva, int is64,
             break;
         memset(&fn, 0, sizeof(fn));
         fn.thunk = entry;
-        if (is64 ? ((entry & 0x8000000000000000ull) != 0u)
-                 : ((entry & 0x80000000u) != 0u)) {
+        if (is64 ? ((entry & 0x8000000000000000ull) != 0u) : ((entry & 0x80000000u) != 0u)) {
             fn.ordinal = (uint32_t)(entry & 0xffffu);
         } else {
             uint32_t name_rva = (uint32_t)(entry & 0x7fffffffu);
@@ -758,8 +729,7 @@ static int import_parse_thunks(PeFile *pe, uint32_t thunk_rva, int is64,
     return 1;
 }
 
-static int table_error(PeImportTable *table, const char *fmt, ...)
-{
+static int PK_PRINTF(2, 3) table_error(PeImportTable *table, const char *fmt, ...) {
     va_list ap;
     if (table->error)
         return 0;
@@ -771,9 +741,8 @@ static int table_error(PeImportTable *table, const char *fmt, ...)
     return 0;
 }
 
-static int parse_import_table(PeFile *pe, uint32_t dir_rva, uint32_t dir_size,
-                              int delay, PeImportTable *table)
-{
+static int parse_import_table(PeFile *pe, uint32_t dir_rva, uint32_t dir_size, int delay,
+                              PeImportTable *table) {
     size_t desc_size = delay ? 32u : 20u;
     size_t max_desc;
     size_t cap = 0;
@@ -789,13 +758,13 @@ static int parse_import_table(PeFile *pe, uint32_t dir_rva, uint32_t dir_size,
         max_desc = 1u;
 
     for (i = 0; i < max_desc; ++i) {
-        uint64_t drva = (uint64_t)dir_rva + (uint64_t)i * desc_size;
-        size_t off;
-        uint32_t name_rva;
-        uint32_t timestamp;
-        uint32_t thunk_rva;
+        uint64_t drva = (uint64_t)dir_rva + ((uint64_t)i * desc_size);
+        size_t off = 0;
+        uint32_t name_rva = 0;
+        uint32_t timestamp = 0;
+        uint32_t thunk_rva = 0;
         uint32_t forwarder = 0;
-        PeImportDll *dll;
+        PeImportDll *dll = NULL;
         char name[PK_MAX_STRING];
 
         if (drva > 0xffffffffu)
@@ -803,9 +772,9 @@ static int parse_import_table(PeFile *pe, uint32_t dir_rva, uint32_t dir_size,
         if (!pe_rva_to_offset(pe, (uint32_t)drva, desc_size, &off))
             break;
         if (delay) {
-            uint32_t attrs;
-            uint32_t int_rva;
-            uint32_t iat_rva;
+            uint32_t attrs = 0;
+            uint32_t int_rva = 0;
+            uint32_t iat_rva = 0;
             (void)get_u32(pe, off, &attrs);
             (void)get_u32(pe, off + 4u, &name_rva);
             (void)get_u32(pe, off + 12u, &iat_rva);
@@ -821,8 +790,8 @@ static int parse_import_table(PeFile *pe, uint32_t dir_rva, uint32_t dir_size,
             if (name_rva == 0xffffffffu || int_rva == 0xffffffffu)
                 table_error(table, "invalid delay-import virtual address");
         } else {
-            uint32_t oft;
-            uint32_t first_thunk;
+            uint32_t oft = 0;
+            uint32_t first_thunk = 0;
             (void)get_u32(pe, off, &oft);
             (void)get_u32(pe, off + 4u, &timestamp);
             (void)get_u32(pe, off + 8u, &forwarder);
@@ -838,11 +807,9 @@ static int parse_import_table(PeFile *pe, uint32_t dir_rva, uint32_t dir_size,
             break;
         }
         memset(name, 0, sizeof(name));
-        if (!pe_read_cstring(pe, name_rva, name, sizeof(name)) ||
-            name[0] == '\0') {
+        if (!pe_read_cstring(pe, name_rva, name, sizeof(name)) || name[0] == '\0') {
             snprintf(name, sizeof(name), "(invalid RVA 0x%08X)", name_rva);
-            table_error(table, "cannot read import DLL name at 0x%08X",
-                        name_rva);
+            table_error(table, "cannot read import DLL name at 0x%08X", name_rva);
         }
         if (!import_add_dll(table, &cap, &dll)) {
             table_error(table, "out of memory for import table");
@@ -866,18 +833,16 @@ static int parse_import_table(PeFile *pe, uint32_t dir_rva, uint32_t dir_size,
     return 1;
 }
 
-int pe_parse_imports(PeFile *pe, int delay)
-{
+int pe_parse_imports(PeFile *pe, int delay) {
     PeImportTable *table = delay ? &pe->delay_imports : &pe->imports;
     uint32_t index = delay ? 13u : 1u;
     if (index >= pe->dir_count)
         return 1;
-    return parse_import_table(pe, pe->dirs[index].virtual_address,
-                              pe->dirs[index].size, delay, table);
+    return parse_import_table(pe, pe->dirs[index].virtual_address, pe->dirs[index].size, delay,
+                              table);
 }
 
-void pe_imports_free(PeImportTable *table)
-{
+void pe_imports_free(PeImportTable *table) {
     size_t i;
     if (table == NULL)
         return;
@@ -896,9 +861,7 @@ void pe_imports_free(PeImportTable *table)
 /* Exports                                                                   */
 /* ------------------------------------------------------------------------- */
 
-static void export_add_name(PeExportSymbol *symbol, const char *name,
-                            uint32_t *count)
-{
+static void export_add_name(PeExportSymbol *symbol, const char *name, uint32_t *count) {
     PeExportName *node = (PeExportName *)malloc(sizeof(PeExportName));
     if (node == NULL)
         return;
@@ -912,8 +875,7 @@ static void export_add_name(PeExportSymbol *symbol, const char *name,
     ++*count;
 }
 
-int pe_parse_exports(PeFile *pe)
-{
+int pe_parse_exports(PeFile *pe) {
     PeExports *e = &pe->exports;
     size_t off;
     uint32_t funcs_rva = 0;
@@ -930,8 +892,7 @@ int pe_parse_exports(PeFile *pe)
     e->directory_size = pe->dirs[0].size;
     if (!pe_rva_to_offset(pe, e->directory_rva, 40u, &off)) {
         e->error = 1;
-        snprintf(e->error_msg, sizeof(e->error_msg),
-                 "export directory RVA 0x%08X is not mapped",
+        snprintf(e->error_msg, sizeof(e->error_msg), "export directory RVA 0x%08X is not mapped",
                  e->directory_rva);
         return 1;
     }
@@ -962,8 +923,7 @@ int pe_parse_exports(PeFile *pe)
     e->dll_name = pk_strdup(dllname[0] ? dllname : "(unnamed)");
     if (e->dll_name == NULL) {
         e->error = 1;
-        snprintf(e->error_msg, sizeof(e->error_msg),
-                 "out of memory for export DLL name");
+        snprintf(e->error_msg, sizeof(e->error_msg), "out of memory for export DLL name");
         return 1;
     }
 
@@ -976,17 +936,15 @@ int pe_parse_exports(PeFile *pe)
         e->symbols = (PeExportSymbol *)calloc(nfunc, sizeof(PeExportSymbol));
         if (e->symbols == NULL) {
             e->error = 1;
-            snprintf(e->error_msg, sizeof(e->error_msg),
-                     "out of memory for %u export symbols",
+            snprintf(e->error_msg, sizeof(e->error_msg), "out of memory for %u export symbols",
                      e->number_of_functions);
             return 1;
         }
         for (i = 0; i < nfunc; ++i) {
             size_t foff;
             uint32_t rva = 0;
-            uint64_t frva = (uint64_t)funcs_rva + (uint64_t)i * 4u;
-            if (frva > 0xffffffffu ||
-                !pe_rva_to_offset(pe, (uint32_t)frva, 4u, &foff)) {
+            uint64_t frva = (uint64_t)funcs_rva + ((uint64_t)i * 4u);
+            if (frva > 0xffffffffu || !pe_rva_to_offset(pe, (uint32_t)frva, 4u, &foff)) {
                 e->truncated = 1;
                 break;
             }
@@ -1006,8 +964,8 @@ int pe_parse_exports(PeFile *pe)
             uint32_t name_rva = 0;
             uint16_t ord = 0;
             char name[PK_MAX_STRING];
-            uint64_t nrva = (uint64_t)names_rva + (uint64_t)i * 4u;
-            uint64_t orva = (uint64_t)ords_rva + (uint64_t)i * 2u;
+            uint64_t nrva = (uint64_t)names_rva + ((uint64_t)i * 4u);
+            uint64_t orva = (uint64_t)ords_rva + ((uint64_t)i * 2u);
             if (nrva > 0xffffffffu || orva > 0xffffffffu ||
                 !pe_rva_to_offset(pe, (uint32_t)nrva, 4u, &noff) ||
                 !pe_rva_to_offset(pe, (uint32_t)orva, 2u, &ooff)) {
@@ -1019,8 +977,7 @@ int pe_parse_exports(PeFile *pe)
             if (ord >= e->symbol_count || name_rva == 0u)
                 continue;
             memset(name, 0, sizeof(name));
-            if (!pe_read_cstring(pe, name_rva, name, sizeof(name)) ||
-                name[0] == '\0')
+            if (!pe_read_cstring(pe, name_rva, name, sizeof(name)) || name[0] == '\0')
                 continue;
             export_add_name(&e->symbols[ord], name, &e->parsed_names);
         }
@@ -1028,8 +985,7 @@ int pe_parse_exports(PeFile *pe)
     return 1;
 }
 
-void pe_exports_free(PeExports *exports)
-{
+void pe_exports_free(PeExports *exports) {
     uint32_t i;
     if (exports == NULL)
         return;
@@ -1053,16 +1009,14 @@ void pe_exports_free(PeExports *exports)
 /* Base relocations                                                          */
 /* ------------------------------------------------------------------------- */
 
-static uint32_t rol32_pe(uint32_t v, unsigned count)
-{
+static uint32_t rol32_pe(uint32_t v, unsigned count) {
     count &= 31u;
     if (count == 0u)
         return v;
     return (v << count) | (v >> (32u - count));
 }
 
-int pe_parse_relocations(PeFile *pe)
-{
+int pe_parse_relocations(PeFile *pe) {
     PeRelocs *r = &pe->relocs;
     uint32_t rva;
     uint32_t size;
@@ -1085,8 +1039,7 @@ int pe_parse_relocations(PeFile *pe)
 
         {
             uint64_t brva = (uint64_t)rva + pos;
-            if (brva + 8u > 0xffffffffu ||
-                !pe_rva_to_offset(pe, (uint32_t)brva, 8u, &off))
+            if (brva + 8u > 0xffffffffu || !pe_rva_to_offset(pe, (uint32_t)brva, 8u, &off))
                 break;
         }
         (void)get_u32(pe, off, &page);
@@ -1100,10 +1053,16 @@ int pe_parse_relocations(PeFile *pe)
             r->truncated = 1;
             count = (uint32_t)(PK_MAX_RELOC_ENTRIES - r->total_entries);
         }
+        if (r->count == PK_MAX_RELOC_BLOCKS) {
+            r->truncated = 1;
+            break;
+        }
         if (r->count == cap) {
             size_t newcap = (cap == 0u) ? 8u : cap * 2u;
-            PeRelocBlock *p = (PeRelocBlock *)realloc(
-                r->blocks, newcap * sizeof(PeRelocBlock));
+            PeRelocBlock *p;
+            if (newcap > PK_MAX_RELOC_BLOCKS)
+                newcap = PK_MAX_RELOC_BLOCKS;
+            p = (PeRelocBlock *)realloc(r->blocks, newcap * sizeof(PeRelocBlock));
             if (p == NULL)
                 break;
             memset(p + cap, 0, (newcap - cap) * sizeof(PeRelocBlock));
@@ -1127,9 +1086,8 @@ int pe_parse_relocations(PeFile *pe)
             size_t eoff;
             uint16_t entry = 0;
             unsigned type;
-            uint64_t erva = (uint64_t)rva + pos + 8u + (uint64_t)j * 2u;
-            if (erva > 0xffffffffu ||
-                !pe_rva_to_offset(pe, (uint32_t)erva, 2u, &eoff))
+            uint64_t erva = (uint64_t)rva + pos + 8u + ((uint64_t)j * 2u);
+            if (erva > 0xffffffffu || !pe_rva_to_offset(pe, (uint32_t)erva, 2u, &eoff))
                 break;
             (void)get_u16(pe, eoff, &entry);
             block->entries[j] = entry;
@@ -1147,8 +1105,7 @@ int pe_parse_relocations(PeFile *pe)
     return 1;
 }
 
-void pe_relocs_free(PeRelocs *relocs)
-{
+void pe_relocs_free(PeRelocs *relocs) {
     size_t i;
     if (relocs == NULL)
         return;
@@ -1162,14 +1119,13 @@ void pe_relocs_free(PeRelocs *relocs)
 /* Rich header                                                               */
 /* ------------------------------------------------------------------------- */
 
-static int find_rich(PeFile *pe)
-{
+static int find_rich(PeFile *pe) {
     size_t end = pe->dos_lfanew;
     size_t p;
     if (end > pe->size)
         end = pe->size;
     for (p = 0x40u; p + 8u <= end; ++p) {
-        uint32_t key;
+        uint32_t key = 0;
         uint32_t encoded_dans;
         size_t d;
         size_t dans = 0;
@@ -1179,8 +1135,8 @@ static int find_rich(PeFile *pe)
         uint32_t checksum = 0;
         PeRich *r = &pe->rich;
 
-        if (pe->data[p] != 'R' || pe->data[p + 1u] != 'i' ||
-            pe->data[p + 2u] != 'c' || pe->data[p + 3u] != 'h')
+        if (pe->data[p] != 'R' || pe->data[p + 1u] != 'i' || pe->data[p + 2u] != 'c' ||
+            pe->data[p + 3u] != 'h')
             continue;
         (void)get_u32(pe, p + 4u, &key);
         encoded_dans = 0x536e6144u ^ key;
@@ -1204,8 +1160,7 @@ static int find_rich(PeFile *pe)
         r->file_offset = p;
         r->record_count = records_count;
         if (records_count != 0u) {
-            r->records = (PeRichRecord *)calloc(records_count,
-                                                sizeof(PeRichRecord));
+            r->records = (PeRichRecord *)calloc(records_count, sizeof(PeRichRecord));
             if (r->records == NULL) {
                 r->present = 0;
                 return 0;
@@ -1223,7 +1178,7 @@ static int find_rich(PeFile *pe)
             checksum += rol32_pe(pe->data[i], (unsigned)(i % 32u));
         }
         for (i = 0; i < records_count; ++i) {
-            size_t off = records_start + i * 8u;
+            size_t off = records_start + (i * 8u);
             uint32_t comp = 0;
             uint32_t count = 0;
             (void)get_u32(pe, off, &comp);
@@ -1241,13 +1196,11 @@ static int find_rich(PeFile *pe)
     return 0;
 }
 
-int pe_parse_rich(PeFile *pe)
-{
+int pe_parse_rich(PeFile *pe) {
     return find_rich(pe);
 }
 
-void pe_rich_free(PeRich *rich)
-{
+void pe_rich_free(PeRich *rich) {
     if (rich == NULL)
         return;
     free(rich->records);
@@ -1258,20 +1211,17 @@ void pe_rich_free(PeRich *rich)
 /* Resources                                                                 */
 /* ------------------------------------------------------------------------- */
 
-size_t pk_utf16le_to_utf8(const uint8_t *src, size_t units,
-                          char *dst, size_t dstlen)
-{
+size_t pk_utf16le_to_utf8(const uint8_t *src, size_t units, char *dst, size_t dstlen) {
     size_t i;
     size_t o = 0;
     if (dstlen == 0u)
         return 0;
     for (i = 0; i < units; ++i) {
-        uint32_t cp = (uint32_t)src[i * 2u] |
-                      ((uint32_t)src[i * 2u + 1u] << 8);
+        uint32_t cp = (uint32_t)src[i * 2u] | ((uint32_t)src[(i * 2u) + 1u] << 8);
         unsigned need_bytes;
         if (cp >= 0xd800u && cp <= 0xdbffu && i + 1u < units) {
-            uint32_t low = (uint32_t)src[(i + 1u) * 2u] |
-                           ((uint32_t)src[(i + 1u) * 2u + 1u] << 8);
+            uint32_t low =
+                (uint32_t)src[(i + 1u) * 2u] | ((uint32_t)src[((i + 1u) * 2u) + 1u] << 8);
             if (low >= 0xdc00u && low <= 0xdfffu) {
                 cp = 0x10000u + ((cp - 0xd800u) << 10) + (low - 0xdc00u);
                 ++i;
@@ -1320,9 +1270,7 @@ typedef struct ResourceWalk {
     size_t count;
 } ResourceWalk;
 
-static int resource_name(ResourceWalk *rw, uint32_t field, char *out,
-                         size_t outlen, uint32_t *id)
-{
+static int resource_name(ResourceWalk *rw, uint32_t field, char *out, size_t outlen, uint32_t *id) {
     PeFile *pe = rw->pe;
     if ((field & 0x80000000u) != 0u) {
         uint32_t rel = field & 0x7fffffffu;
@@ -1336,8 +1284,7 @@ static int resource_name(ResourceWalk *rw, uint32_t field, char *out,
         (void)get_u16(pe, off, &len);
         if (len > 512u)
             len = 512u;
-        if (!pe_rva_to_offset(pe, (uint32_t)(srva + 2u), (size_t)len * 2u,
-                              &off))
+        if (!pe_rva_to_offset(pe, (uint32_t)(srva + 2u), (size_t)len * 2u, &off))
             return 0;
         (void)pk_utf16le_to_utf8(pe->data + off, len, out, outlen);
         if (id != NULL)
@@ -1350,12 +1297,10 @@ static int resource_name(ResourceWalk *rw, uint32_t field, char *out,
     return 1;
 }
 
-static int walk_resource_dir(ResourceWalk *rw, uint32_t rel, int depth,
-                             const char *parent_path, uint32_t type_id,
-                             const char *type_str, uint32_t name_id,
-                             const char *name_str, uint32_t lang_id,
-                             const char *lang_str, char *err, size_t errlen)
-{
+static int walk_resource_dir(ResourceWalk *rw, uint32_t rel, int depth, const char *parent_path,
+                             uint32_t type_id, const char *type_str, uint32_t name_id,
+                             const char *name_str, uint32_t lang_id, const char *lang_str,
+                             char *err, size_t errlen) {
     PeFile *pe = rw->pe;
     uint64_t drva = (uint64_t)rw->base_rva + rel;
     size_t dir_off;
@@ -1369,8 +1314,7 @@ static int walk_resource_dir(ResourceWalk *rw, uint32_t rel, int depth,
         return 0;
     }
     if (!pe_rva_to_offset(pe, (uint32_t)drva, 16u, &dir_off)) {
-        set_error(err, errlen, "resource directory at RVA 0x%08X is unmapped",
-                  (uint32_t)drva);
+        set_error(err, errlen, "resource directory at RVA 0x%08X is unmapped", (uint32_t)drva);
         return 0;
     }
     (void)get_u16(pe, dir_off + 12u, &named);
@@ -1379,9 +1323,9 @@ static int walk_resource_dir(ResourceWalk *rw, uint32_t rel, int depth,
     if (total > 4096u)
         total = 4096u;
     for (i = 0; i < total; ++i) {
-        size_t entry_off;
-        uint32_t name_field;
-        uint32_t offset_field;
+        size_t entry_off = 0;
+        uint32_t name_field = 0;
+        uint32_t offset_field = 0;
         char comp[256];
         char path[768];
         uint32_t comp_id = 0xffffffffu;
@@ -1402,7 +1346,7 @@ static int walk_resource_dir(ResourceWalk *rw, uint32_t rel, int depth,
             snprintf(next_lang_str, sizeof(next_lang_str), "%s", lang_str);
 
         {
-            uint64_t entry_rva = drva + 16u + (uint64_t)i * 8u;
+            uint64_t entry_rva = drva + 16u + ((uint64_t)i * 8u);
             if (entry_rva + 8u > 0xffffffffu) {
                 set_error(err, errlen, "resource entry RVA overflow");
                 return 0;
@@ -1441,17 +1385,16 @@ static int walk_resource_dir(ResourceWalk *rw, uint32_t rel, int depth,
                 set_error(err, errlen, "resource directory nesting too deep");
                 return 0;
             }
-            if (!walk_resource_dir(rw, subrel, depth + 1, path, next_type,
-                                   next_type_str, next_name, next_name_str,
-                                   next_lang, next_lang_str, err, errlen))
+            if (!walk_resource_dir(rw, subrel, depth + 1, path, next_type, next_type_str, next_name,
+                                   next_name_str, next_lang, next_lang_str, err, errlen))
                 return 0;
         } else {
             uint64_t data_entry_rva = (uint64_t)rw->base_rva + offset_field;
-            size_t data_off;
-            uint32_t data_rva;
-            uint32_t data_size;
-            uint32_t codepage;
-            uint32_t reserved;
+            size_t data_off = 0;
+            uint32_t data_rva = 0;
+            uint32_t data_size = 0;
+            uint32_t codepage = 0;
+            uint32_t reserved = 0;
             size_t file_offset = 0;
             PeResourceInfo info;
 
@@ -1459,16 +1402,14 @@ static int walk_resource_dir(ResourceWalk *rw, uint32_t rel, int depth,
                 set_error(err, errlen, "resource data entry overflow");
                 return 0;
             }
-            if (!pe_rva_to_offset(pe, (uint32_t)data_entry_rva, 16u,
-                                  &data_off))
+            if (!pe_rva_to_offset(pe, (uint32_t)data_entry_rva, 16u, &data_off))
                 continue;
             (void)get_u32(pe, data_off, &data_rva);
             (void)get_u32(pe, data_off + 4u, &data_size);
             (void)get_u32(pe, data_off + 8u, &codepage);
             (void)get_u32(pe, data_off + 12u, &reserved);
             (void)reserved;
-            if ((data_size == 0u) ||
-                !pe_rva_to_offset(pe, data_rva, data_size, &file_offset)) {
+            if ((data_size == 0u) || !pe_rva_to_offset(pe, data_rva, data_size, &file_offset)) {
                 if (!pe_rva_to_offset(pe, data_rva, 1u, &file_offset))
                     file_offset = 0;
             }
@@ -1495,12 +1436,9 @@ static int walk_resource_dir(ResourceWalk *rw, uint32_t rel, int depth,
     return 1;
 }
 
-int pe_walk_resources(PeFile *pe, PeResourceCallback cb, void *user,
-                      char *err, size_t errlen)
-{
+int pe_walk_resources(PeFile *pe, PeResourceCallback cb, void *user, char *err, size_t errlen) {
     ResourceWalk rw;
-    if (pe == NULL || pe->dir_count <= 2u ||
-        pe->dirs[2].virtual_address == 0u)
+    if (pe == NULL || pe->dir_count <= 2u || pe->dirs[2].virtual_address == 0u)
         return 0;
     memset(&rw, 0, sizeof(rw));
     rw.pe = pe;
@@ -1508,12 +1446,11 @@ int pe_walk_resources(PeFile *pe, PeResourceCallback cb, void *user,
     rw.user = user;
     rw.base_rva = pe->dirs[2].virtual_address;
     if (!pe_rva_to_offset(pe, rw.base_rva, 16u, &rw.base_off)) {
-        set_error(err, errlen, "resource directory RVA 0x%08X is unmapped",
-                  rw.base_rva);
+        set_error(err, errlen, "resource directory RVA 0x%08X is unmapped", rw.base_rva);
         return 0;
     }
-    return walk_resource_dir(&rw, 0u, 1, "", 0xffffffffu, "", 0xffffffffu, "",
-                             0xffffffffu, "", err, errlen);
+    return walk_resource_dir(&rw, 0u, 1, "", 0xffffffffu, "", 0xffffffffu, "", 0xffffffffu, "", err,
+                             errlen);
 }
 
 typedef struct FindResourceCtx {
@@ -1523,8 +1460,7 @@ typedef struct FindResourceCtx {
     int found;
 } FindResourceCtx;
 
-static void find_resource_cb(const PeResourceInfo *info, void *user)
-{
+static void find_resource_cb(const PeResourceInfo *info, void *user) {
     FindResourceCtx *fr = (FindResourceCtx *)user;
     if (!fr->found && info->type_id == fr->type_id) {
         fr->data.size = info->data_size;
@@ -1535,8 +1471,7 @@ static void find_resource_cb(const PeResourceInfo *info, void *user)
     }
 }
 
-int pe_find_resource(PeFile *pe, uint32_t type_id, PeResourceData *out)
-{
+int pe_find_resource(PeFile *pe, uint32_t type_id, PeResourceData *out) {
     FindResourceCtx fr;
     char err[256];
     size_t offset;
@@ -1548,8 +1483,7 @@ int pe_find_resource(PeFile *pe, uint32_t type_id, PeResourceData *out)
     if (!fr.found)
         return 0;
     offset = fr.file_offset;
-    if (fr.data.size == 0u || offset > pe->size ||
-        fr.data.size > pe->size - offset)
+    if (fr.data.size == 0u || offset > pe->size || fr.data.size > pe->size - offset)
         return 0;
     out->data = pe->data + offset;
     out->size = fr.data.size;
@@ -1562,8 +1496,7 @@ int pe_find_resource(PeFile *pe, uint32_t type_id, PeResourceData *out)
 /* Public entry point                                                        */
 /* ------------------------------------------------------------------------- */
 
-int pe_load(const char *path, PeFile *pe, char *err, size_t errlen)
-{
+int pe_load(const char *path, PeFile *pe, char *err, size_t errlen) {
     if (pe == NULL || path == NULL) {
         set_error(err, errlen, "invalid arguments");
         return 0;

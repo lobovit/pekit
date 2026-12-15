@@ -93,6 +93,19 @@ Exit codes:
 - `1` — the target could not be parsed or the report could not be written
 - `2` — invalid command-line arguments
 
+## Development
+
+```sh
+make format        # apply .clang-format
+make format-check  # verify formatting
+make test          # run the C unit tests
+make analyze       # run clang-tidy using .clang-tidy
+make check         # format-check + test + analyze
+```
+
+The project uses Clang 22.1.8-compatible formatting/analysis settings. The
+formatter and linter configuration files are the source of truth.
+
 ## Report Contents
 
 The report includes:

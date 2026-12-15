@@ -21,9 +21,16 @@
 #define PK_MAX_EXPORT_FUNCS 1000000u
 #define PK_MAX_EXPORT_NAMES 1000000u
 #define PK_MAX_RELOC_ENTRIES 4000000u
+#define PK_MAX_RELOC_BLOCKS 65536u
 #define PK_MAX_RESOURCE_ENTRIES 100000u
 #define PK_MAX_RESOURCE_DEPTH 8
 #define PK_MAX_STRING 4096u
+
+#if defined(__GNUC__) || defined(__clang__)
+#define PK_PRINTF(fmt_index, arg_index) __attribute__((format(printf, fmt_index, arg_index)))
+#else
+#define PK_PRINTF(fmt_index, arg_index)
+#endif
 
 typedef struct PeDataDir {
     uint32_t virtual_address;
@@ -134,9 +141,9 @@ typedef struct PeRich {
 typedef struct PeResourceInfo {
     int depth;
     char path[768];
-    uint32_t type_id;      /* 0xFFFFFFFF when the type is a string */
-    uint32_t name_id;      /* 0xFFFFFFFF when the name is a string */
-    uint32_t lang_id;      /* 0xFFFFFFFF for other levels */
+    uint32_t type_id; /* 0xFFFFFFFF when the type is a string */
+    uint32_t name_id; /* 0xFFFFFFFF when the name is a string */
+    uint32_t lang_id; /* 0xFFFFFFFF for other levels */
     char type_str[128];
     char name_str[128];
     char lang_str[64];
@@ -263,8 +270,7 @@ int pe_rva_to_offset(const PeFile *pe, uint32_t rva, size_t size, size_t *offset
 int pe_read_cstring(const PeFile *pe, uint32_t rva, char *dst, size_t dstlen);
 size_t pk_utf16le_to_utf8(const uint8_t *src, size_t units, char *dst, size_t dstlen);
 
-int pe_walk_resources(PeFile *pe, PeResourceCallback cb, void *user,
-                      char *err, size_t errlen);
+int pe_walk_resources(PeFile *pe, PeResourceCallback cb, void *user, char *err, size_t errlen);
 int pe_find_resource(PeFile *pe, uint32_t type_id, PeResourceData *out);
 
 double pe_entropy(const uint8_t *data, size_t size);
